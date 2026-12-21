@@ -32,8 +32,7 @@ export async function GET() {
   try {
     return NextResponse.json(await getSettings());
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error desconocido.";
-    console.error("[settings] GET fallo:", message);
+    console.error("[settings] GET fallo:", err instanceof Error ? err.name : "Error");
     return NextResponse.json(
       { error: "No se pudieron cargar las preferencias." },
       { status: 500 }
@@ -70,8 +69,7 @@ export async function PUT(request: Request) {
   try {
     return NextResponse.json(await updateSettings(parsed.data));
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error desconocido.";
-    console.error("[settings] PUT fallo:", message);
+    console.error("[settings] PUT fallo:", err instanceof Error ? err.name : "Error");
     return NextResponse.json(
       { error: "No se pudieron guardar las preferencias." },
       { status: 500 }

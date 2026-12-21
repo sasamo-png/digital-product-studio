@@ -21,10 +21,9 @@ export async function GET() {
     ]);
     return NextResponse.json({ kpis, revenue, topProducts, platforms });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error desconocido.";
-    console.error("[analytics] fallo:", message);
+    console.error("[analytics] fallo:", err instanceof Error ? err.name : "Error");
     return NextResponse.json(
-      { error: `No se pudieron cargar las métricas: ${message}` },
+      { error: `No se pudieron cargar las métricas.` },
       { status: 500 }
     );
   }

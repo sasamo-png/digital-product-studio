@@ -75,7 +75,8 @@ export default function MarketResearchPage() {
   }, []);
 
   useEffect(() => {
-    loadHistory();
+    const timer = setTimeout(() => { void loadHistory(); }, 0);
+    return () => clearTimeout(timer);
   }, [loadHistory]);
 
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {

@@ -63,7 +63,7 @@ export async function POST(request: Request) {
     } catch (err) {
       console.error(
         "[sales/scripts] fallo al cargar el producto:",
-        err instanceof Error ? err.message : err
+        err instanceof Error ? err.name : "Error"
       );
       return NextResponse.json(
         { error: "No se pudo validar el producto indicado." },
@@ -87,7 +87,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error(
       "[sales/scripts] fallo en generateSalesScripts:",
-      err instanceof Error ? err.message : err
+      err instanceof Error ? err.name : "Error"
     );
     return aiErrorResponse(err);
   }

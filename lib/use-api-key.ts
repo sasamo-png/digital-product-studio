@@ -28,12 +28,12 @@ export function useApiKey() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    setApiKeyState(readKey());
-    setLoaded(true);
+    const initial = setTimeout(() => { setApiKeyState(readKey()); setLoaded(true); }, 0);
     const sync = () => setApiKeyState(readKey());
     window.addEventListener(EVENT, sync);
     window.addEventListener("storage", sync);
     return () => {
+      clearTimeout(initial);
       window.removeEventListener(EVENT, sync);
       window.removeEventListener("storage", sync);
     };

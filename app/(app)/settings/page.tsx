@@ -61,7 +61,8 @@ export default function SettingsPage() {
   );
 
   useEffect(() => {
-    setKeyInput(apiKey);
+    const timer = setTimeout(() => setKeyInput(apiKey), 0);
+    return () => clearTimeout(timer);
   }, [apiKey]);
 
   useEffect(() => {
@@ -156,10 +157,7 @@ export default function SettingsPage() {
       <div className="flex items-start gap-3 rounded-md border border-amber-500/50 bg-amber-500/10 p-4 text-sm">
         <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
         <p className="text-amber-700">
-          Esta demo se sirve por <strong>HTTP sin cifrar</strong>. Úsala solo para
-          pruebas y, preferiblemente, con una API key con{" "}
-          <strong>límite de gasto bajo</strong>. No introduzcas claves críticas de
-          producción hasta que haya HTTPS.
+          Usa HTTPS o el acceso local de este ordenador. Configura un límite de gasto en tu proveedor.
         </p>
       </div>
 

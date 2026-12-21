@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error(
       "[market-research/analyze] fallo en analyzeNiche:",
-      err instanceof Error ? err.message : err
+      err instanceof Error ? err.name : "Error"
     );
     return aiErrorResponse(err);
   }
@@ -89,9 +89,7 @@ export async function POST(request: Request) {
       status: 201,
     });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Error desconocido al guardar.";
-    console.error("[market-research/analyze] fallo al persistir:", message);
+    console.error("[market-research/analyze] fallo al persistir:", err instanceof Error ? err.name : "Error");
     return NextResponse.json(
       { error: "El análisis se generó pero no se pudo guardar." },
       { status: 500 }

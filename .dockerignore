@@ -15,3 +15,26 @@ README.md
 DEPLOY.md
 .vscode
 .idea
+
+.vercel
+test-results
+playwright-report
+release
+*.tgz
+*.key
+*.pem
+*.tar
+
+# Configuración privada, copias y exportaciones
+keys/
+nas-host
+cloud-sync
+Acceso-Vercel.txt
+Recursos-Cosmos.json
+catalog-*.json
+*.pfx
+*.p12
+*.sqlite*
+*.dump
+*.bak
+**/keys/

@@ -87,8 +87,9 @@ export default function EbookGeneratorPage() {
   }, []);
 
   useEffect(() => {
-    loadEbooks();
+    const initial=setTimeout(()=>void loadEbooks(),0);
     return () => {
+      clearTimeout(initial);
       if (stepTimer.current) clearInterval(stepTimer.current);
     };
   }, [loadEbooks]);

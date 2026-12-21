@@ -15,11 +15,9 @@ export async function GET() {
     });
     return NextResponse.json(ebooks.map(serializeEbook));
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Error desconocido.";
-    console.error("[ebooks] fallo al listar:", message);
+    console.error("[ebooks] fallo al listar:", err instanceof Error ? err.name : "Error");
     return NextResponse.json(
-      { error: `No se pudieron cargar los ebooks: ${message}` },
+      { error: `No se pudieron cargar los ebooks.` },
       { status: 500 }
     );
   }

@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error(
       "[funnels/generate] fallo al cargar el producto:",
-      err instanceof Error ? err.message : err
+      err instanceof Error ? err.name : "Error"
     );
     return NextResponse.json(
       { error: "No se pudo validar el producto indicado." },
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error(
       "[funnels/generate] fallo en generateFunnel:",
-      err instanceof Error ? err.message : err
+      err instanceof Error ? err.name : "Error"
     );
     return aiErrorResponse(err);
   }
@@ -102,9 +102,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(serializeFunnel(funnel), { status: 201 });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Error desconocido al guardar.";
-    console.error("[funnels/generate] fallo al persistir:", message);
+    console.error("[funnels/generate] fallo al persistir:", err instanceof Error ? err.name : "Error");
     return NextResponse.json(
       { error: "El embudo se generó pero no se pudo guardar." },
       { status: 500 }

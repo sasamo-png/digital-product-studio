@@ -1,0 +1,1 @@
+ALTER TABLE "StudioItem" ADD COLUMN "file" BYTEA, ADD COLUMN "mime" TEXT;

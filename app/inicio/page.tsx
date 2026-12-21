@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { navItems } from "@/lib/navigation";
 
 const features = navItems.filter(
-  (item) => item.href !== "/" && item.href !== "/settings"
+  (item) => item.href !== "/settings"
 );
 
 export default function LandingPage() {
@@ -20,8 +20,8 @@ export default function LandingPage() {
           </span>
         </div>
         <Button asChild>
-          <Link href="/dashboard">
-            Entrar al panel
+          <Link href="/">
+            Abrir estudio
             <ArrowRight className="h-4 w-4" />
           </Link>
         </Button>
@@ -75,7 +75,7 @@ export default function LandingPage() {
       </main>
 
       <footer className="border-t px-6 py-6 text-center text-sm text-muted-foreground">
-        Digital Product Studio — v0.1.0 (FASE 1: andamiaje y modelo de datos)
+        Digital Product Studio
       </footer>
     </div>
   );

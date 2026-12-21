@@ -1,18 +1,20 @@
 # Digital Product Studio
 
+**[Abrir la guía de uso, NAS, sincronización y auditoría](docs/ESTUDIO.md)**
+
 Plataforma propia para **crear y gestionar productos digitales con ayuda de IA**:
 investigación de mercado, generación de ebooks, estudio de contenido para redes,
 constructor de embudos de venta, asistente de ventas y panel de analítica.
 
 Toda la lógica de IA se ejecuta **en el servidor** (route handlers). La app es
-**BYOK** (_Bring Your Own Key_): cada usuario introduce su propia API key de
-OpenAI en `/settings`; se guarda solo en su navegador y nunca se persiste.
+**BYOK** (_Bring Your Own Key_): el propietario introduce la API key de
+OpenAI en `/settings`; se guarda en su navegador. OpenRouter y ElevenLabs se configuran en Conexiones. Para las tareas con el ordenador apagado, guarda las claves por separado en Flujos de trabajo en el NAS.
 
 ## Stack
 
-- **Next.js 14** (App Router) + **TypeScript**
+- **Next.js 16** (App Router) + **TypeScript**
 - **Tailwind CSS** + componentes estilo **shadcn/ui**
-- **Prisma ORM** con **PostgreSQL** (en todos los entornos)
+- **Prisma ORM** con **PostgreSQL** en el NAS y desarrollo, y SQLite sobre almacenamiento privado en la edición personal de Vercel
 - **OpenAI** con _structured outputs_ (JSON Schema) validados con **zod**
 - **Recharts** para las gráficas de analítica
 - **lucide-react** para iconos
@@ -21,10 +23,10 @@ OpenAI en `/settings`; se guarda solo en su navegador y nunca se persiste.
 
 | Ruta | Descripción |
 |------|-------------|
-| `/` | Landing pública |
+| `/` | Estudio IA, chat, comparación y multimedia |
 | `/dashboard` | Centro de control: KPIs, accesos directos y actividad reciente |
 | `/market-research` | Análisis de nichos con IA (demanda, competencia, rentabilidad, competidores) |
-| `/product-builder` | Catálogo de productos (placeholder, pendiente de CRUD) |
+| `/product-builder` | Crear, editar y archivar productos vinculados al estudio |
 | `/ebook-generator` | Generación de ebooks con IA (capítulos, portada, copy de venta) |
 | `/content-studio` | Contenido multiplataforma (Instagram, TikTok, X, Facebook, email) |
 | `/funnel-builder` | Embudos de venta (landing, página de ventas, secuencia de emails, upsells) |
@@ -46,7 +48,7 @@ app/(app)/<modulo>/page.tsx   → UI cliente (formulario, estados, resultados)
 
 ## Cómo ejecutar en local
 
-Requisitos: **Node.js 18+**, npm y un **PostgreSQL** (puedes levantarlo con Docker).
+Requisitos: **Node.js 22**, npm y un **PostgreSQL** (puedes levantarlo con Docker).
 
 ```bash
 # 1. Instalar dependencias
@@ -61,12 +63,12 @@ cp .env.example .env
 docker compose up -d db
 
 # 4. Aplicar las migraciones y generar el cliente Prisma
-npx prisma migrate deploy
+npm run db:migrate
 npx prisma generate
 
 # 5. Arrancar en desarrollo
 npm run dev
-# → http://localhost:3000
+# → http://127.0.0.1:3319
 ```
 
 > En Windows: `cp .env.example .env` también funciona en PowerShell;
@@ -94,7 +96,7 @@ npm run db:studio  # inspeccionar la base de datos (Prisma Studio)
 
 Entidades Prisma (ver [`prisma/schema.prisma`](prisma/schema.prisma)):
 `Product`, `Ebook`, `MarketResearch`, `Competitor`, `Content`, `Funnel`,
-`Campaign`, `Customer`, `Sale`, `Analytics`, `Settings`.
+`Campaign`, `Customer`, `Sale`, `Analytics`, `Settings`, `StudioItem`.
 
 > Nota: por compatibilidad histórica, algunos campos JSON se almacenan como
 > `String` serializado y los estados como `String`. En PostgreSQL podrían

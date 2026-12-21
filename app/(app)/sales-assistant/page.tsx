@@ -67,7 +67,8 @@ export default function SalesAssistantPage() {
   }, []);
 
   useEffect(() => {
-    loadProducts();
+    const timer = setTimeout(() => { void loadProducts(); }, 0);
+    return () => clearTimeout(timer);
   }, [loadProducts]);
 
   async function handleGenerate(e: React.FormEvent) {

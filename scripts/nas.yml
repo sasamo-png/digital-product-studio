@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: studio
+      POSTGRES_USER: studio
+      POSTGRES_PASSWORD_FILE: /keys/postgres
+    volumes:
+      - studio-data:/var/lib/postgresql/data
+      - /share/Container/digital-product-studio/keys/postgres:/keys/postgres:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U studio -d studio"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  web:
+    image: node:22-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${DPS_NAS_HOST:?Define DPS_NAS_HOST}:33443:3443"
+    volumes:
+      - /share/Container/digital-product-studio/keys:/keys:ro
+      - /share/Container/digital-product-studio/releases:/releases:ro
+    command: ["sh", "/releases/start.sh"]
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  studio-data:

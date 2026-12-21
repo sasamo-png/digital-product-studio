@@ -14,7 +14,7 @@ services:
       POSTGRES_PASSWORD: dps_password
       POSTGRES_DB: digital_product_studio
     ports:
-      - "5432:5432"
+      - "127.0.0.1:55439:5432"
     volumes:
       - dps_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -25,3 +25,9 @@ services:
 
 volumes:
   dps_pgdata:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: "${STUDIO_SUBNET:-10.218.219.0/28}"

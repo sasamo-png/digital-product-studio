@@ -112,11 +112,13 @@ export default function ContentStudioPage() {
   }, []);
 
   useEffect(() => {
-    loadProducts();
+    const timer = setTimeout(() => { void loadProducts(); }, 0);
+    return () => clearTimeout(timer);
   }, [loadProducts]);
 
   useEffect(() => {
-    loadHistory(filter);
+    const timer = setTimeout(() => { void loadHistory(filter); }, 0);
+    return () => clearTimeout(timer);
   }, [filter, loadHistory]);
 
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {

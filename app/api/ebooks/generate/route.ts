@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error(
       "[ebooks/generate] fallo en generateEbook:",
-      err instanceof Error ? err.message : err
+      err instanceof Error ? err.name : "Error"
     );
     return aiErrorResponse(err);
   }
@@ -86,9 +86,7 @@ export async function POST(request: Request) {
     const dto = serializeEbook({ ...product.ebook, product });
     return NextResponse.json(dto, { status: 201 });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Error desconocido al guardar.";
-    console.error("[ebooks/generate] fallo al persistir:", message);
+    console.error("[ebooks/generate] fallo al persistir:", err instanceof Error ? err.name : "Error");
     return NextResponse.json(
       { error: "El ebook se generó pero no se pudo guardar." },
       { status: 500 }

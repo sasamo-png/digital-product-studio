@@ -1,0 +1,39 @@
+name: digital-product-studio-tests
+services:
+  db:
+    image: postgres:16-alpine
+    tmpfs:
+      - /var/lib/postgresql/data
+    environment:
+      POSTGRES_PASSWORD: ephemeral
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres"]
+      interval: 2s
+      timeout: 4s
+      retries: 10
+  web:
+    image: node:22-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3321:3000"
+    environment:
+      DPS_AUTOMATION_KEY: "abababababababababababababababababababababababababababababababab"
+      HOSTNAME: 0.0.0.0
+      STUDIO_PASSWORD: studio-verification-only
+      DATABASE_URL: postgresql://postgres:ephemeral@db:5432/postgres
+    volumes:
+      - ../release/studio.tgz:/bundle.tgz:ro
+      - ../tests/providers.cjs:/providers.cjs:ro
+    command: ["sh","-c","ln -sf /usr/lib/libssl.so.3 /lib/libssl.so.3 && cd /tmp && tar xzf /bundle.tgz && node node_modules/prisma/build/index.js migrate deploy && exec node -r /providers.cjs server.js"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/api/health',{headers:{authorization:'Basic '+Buffer.from('studio:'+process.env.STUDIO_PASSWORD).toString('base64')}}).then(r=>process.exit(r.ok?0:1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 15
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: "${STUDIO_TEST_SUBNET:-10.218.220.0/28}"

@@ -1,8 +1,12 @@
+# Instalación actual en NAS y Vercel
+
+Consulta la [guía del estudio](docs/ESTUDIO.md). En producción se exige STUDIO_PASSWORD de al menos 16 caracteres y PostgreSQL en el NAS o un almacén privado de Vercel para la copia de nube. Las siguientes instrucciones históricas de VPS corresponden a una instalación alternativa.
+
 # Despliegue — Digital Product Studio
 
 App **Next.js + Prisma (PostgreSQL)** servida en el **puerto 3000**.
 
-> ⚠️ **Estado actual de tu VPS (5.189.172.97):** el puerto **3000 ya está ocupado
+> ⚠️ **Ejemplo de VPS (203.0.113.10):** el puerto **3000 ya está ocupado
 > por _Easypanel_**. Tienes dos caminos: (A) desplegar **a través de Easypanel**
 > (recomendado, ya está instalado) o (B) despliegue **manual** en **otro puerto**
 > (p. ej. 3001) detrás de Nginx, sin tocar Easypanel.
@@ -27,7 +31,7 @@ App **Next.js + Prisma (PostgreSQL)** servida en el **puerto 3000**.
 ## Opción A — Easypanel (recomendada, ya instalado)
 
 Easypanel gestiona contenedores Docker, base de datos y variables de entorno
-desde su UI (https://5.189.172.97:3000). Los secretos quedan en el servidor.
+desde su UI (https://203.0.113.10:3000). Los secretos quedan en el servidor.
 
 1. **Crea un servicio PostgreSQL** en Easypanel:
    - Add Service → Postgres. Anota host interno, usuario, contraseña y nombre de

@@ -52,7 +52,6 @@ export default function RadarPage() {
   // Contador de tiempo en vivo durante el escaneo.
   useEffect(() => {
     if (!loading) return;
-    setElapsed(0);
     const id = setInterval(() => setElapsed((e) => e + 1), 1000);
     return () => clearInterval(id);
   }, [loading]);
@@ -105,6 +104,7 @@ export default function RadarPage() {
     const term = kw.trim();
     if (!term) return;
     setError(null);
+    setElapsed(0);
     setLoading(true);
     setData(null);
     setSelectedAdv(null);

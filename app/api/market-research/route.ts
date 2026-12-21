@@ -15,10 +15,9 @@ export async function GET() {
     });
     return NextResponse.json(research.map(serializeMarketResearch));
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error desconocido.";
-    console.error("[market-research] fallo al listar:", message);
+    console.error("[market-research] fallo al listar:", err instanceof Error ? err.name : "Error");
     return NextResponse.json(
-      { error: `No se pudieron cargar las investigaciones: ${message}` },
+      { error: `No se pudieron cargar las investigaciones.` },
       { status: 500 }
     );
   }

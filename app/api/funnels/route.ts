@@ -15,10 +15,9 @@ export async function GET() {
     });
     return NextResponse.json(funnels.map(serializeFunnel));
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error desconocido.";
-    console.error("[funnels] fallo al listar:", message);
+    console.error("[funnels] fallo al listar:", err instanceof Error ? err.name : "Error");
     return NextResponse.json(
-      { error: `No se pudieron cargar los embudos: ${message}` },
+      { error: `No se pudieron cargar los embudos.` },
       { status: 500 }
     );
   }

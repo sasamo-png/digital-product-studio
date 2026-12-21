@@ -39,3 +39,26 @@ yarn-error.log*
 
 # vercel
 .vercel
+
+/test-results/
+/playwright-report/
+/release/
+*.tgz
+*.tar
+*.key
+
+/prisma/cloud.prisma
+/prisma/blank.sqlite*
+
+# Configuración privada, copias y exportaciones
+keys/
+nas-host
+cloud-sync
+Acceso-Vercel.txt
+Recursos-Cosmos.json
+catalog-*.json
+*.pfx
+*.p12
+*.sqlite*
+*.dump
+*.bak

@@ -1,50 +1,66 @@
 "use client";
-
-import Link from "next/link";
+import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { Sparkles } from "lucide-react";
-
-import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { Layers, PanelLeft, X, ArrowUpRight } from "lucide-react";
 import { navItems } from "@/lib/navigation";
-
 export function Sidebar() {
-  const pathname = usePathname();
-
+  const path = usePathname();
+  const [open, set] = useState(false);
   return (
-    <aside className="hidden md:flex md:w-64 md:flex-col md:border-r md:bg-card">
-      <div className="flex h-16 items-center gap-2 border-b px-6">
-        <Sparkles className="h-6 w-6 text-primary" />
-        <span className="text-lg font-semibold tracking-tight">
-          Digital Product Studio
-        </span>
-      </div>
-      <nav className="flex-1 space-y-1 overflow-y-auto p-4">
-        {navItems.map((item) => {
-          const isActive =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.href);
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                isActive
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              )}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span>{item.title}</span>
-            </Link>
-          );
-        })}
-      </nav>
-      <div className="border-t p-4 text-xs text-muted-foreground">
-        v0.1.0 — FASE 1
-      </div>
-    </aside>
+    <>
+      <header className="mob">
+        <button aria-label="Mostrar menú" onClick={() => set(true)}>
+          <PanelLeft />
+        </button>
+        Digital Product Studio
+      </header>
+      {open && (
+        <button
+          aria-label="Cerrar menú"
+          className="fixed inset-0 z-30 bg-slate-900/30"
+          onClick={() => set(false)}
+        />
+      )}
+      <aside className={"rail " + (open ? "opened" : "")}>
+        <Link href="/" onClick={() => set(false)} className="brand">
+          <span>
+            <Layers size={21} />
+          </span>
+          Digital Product
+          <br />
+          Studio
+        </Link>
+        {open && (
+          <button className="absolute right-3 top-6" onClick={() => set(false)}>
+            <X />
+          </button>
+        )}
+        <nav>
+          {navItems.map(({ title, href, icon: Icon }) => (
+            <div key={href}>
+              {href === "/" && <small>Espacio de trabajo</small>}
+              {href === "/dashboard" && <small>Negocio</small>}
+              {href === "/settings" && <small>Preferencias</small>}
+              <Link
+                onClick={() => set(false)}
+                href={href}
+                aria-current={path === href ? "page" : undefined}
+              >
+                <Icon size={17} />
+                {title}
+              </Link>
+            </div>
+          ))}
+        </nav>
+        <Link
+          href="/inicio"
+          onClick={() => set(false)}
+          className="flex items-center gap-2 px-4 py-4 text-xs text-slate-400"
+        >
+          Guía de módulos <ArrowUpRight size={14} />
+        </Link>
+      </aside>
+    </>
   );
 }

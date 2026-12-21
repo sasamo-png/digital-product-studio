@@ -76,7 +76,7 @@ export async function POST(request: Request) {
     const aborted = err instanceof Error && err.name === "AbortError";
     console.error(
       "[radar] fallo al contactar con el microservicio:",
-      err instanceof Error ? err.message : err
+      err instanceof Error ? err.name : "Error"
     );
     return NextResponse.json(
       {
@@ -111,7 +111,7 @@ export async function POST(request: Request) {
     } catch (err) {
       console.warn(
         "[radar] enriquecimiento IA falló, se usa el nicho del robot:",
-        err instanceof Error ? err.message : err
+        err instanceof Error ? err.name : "Error"
       );
     }
   }

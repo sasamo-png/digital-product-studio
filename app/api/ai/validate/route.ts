@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error(
       "[ai/validate] key inválida o error:",
-      err instanceof Error ? err.message : err
+      err instanceof Error ? err.name : "Error"
     );
     return aiErrorResponse(err);
   }

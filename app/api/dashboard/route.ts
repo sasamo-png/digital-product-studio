@@ -16,10 +16,9 @@ export async function GET() {
     ]);
     return NextResponse.json({ kpis, counts, recent, topProducts });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error desconocido.";
-    console.error("[dashboard] fallo:", message);
+    console.error("[dashboard] fallo:", err instanceof Error ? err.name : "Error");
     return NextResponse.json(
-      { error: `No se pudo cargar el dashboard: ${message}` },
+      { error: `No se pudo cargar el dashboard.` },
       { status: 500 }
     );
   }

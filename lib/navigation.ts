@@ -9,7 +9,7 @@ import {
   MessagesSquare,
   BarChart3,
   Settings,
-  Home,
+  Sparkles, WandSparkles, Library, Workflow, Bot, Plug, GraduationCap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -23,20 +23,21 @@ export type NavItem = {
 // Rutas de la app (ver CLAUDE.md). La landing `/` es la portada pública;
 // el resto vive bajo el layout con sidebar.
 export const navItems: NavItem[] = [
+  {title:"Estudio IA",href:"/",icon:Sparkles,description:"Chat, comparación, documentos y multimedia"},
+  {title:"Biblioteca",href:"/biblioteca",icon:Library,description:"Tus conversaciones y archivos"},
+  {title:"Recursos IA",href:"/recursos",icon:WandSparkles,description:"Prompts, habilidades y agentes"},
+  {title:"Agentes y memoria",href:"/agentes",icon:Bot,description:"Personaliza las instrucciones y el contexto"},
+  {title:"Flujos de trabajo",href:"/flujos",icon:Workflow,description:"Encadena tareas y programa su ejecución"},
+  {title:"Conexiones",href:"/conexiones",icon:Plug,description:"Proveedores de IA y Google"},
+  {title:"Academia",href:"/academia",icon:GraduationCap,description:"Guías y ejemplos interactivos"},
   {
-    title: "Inicio",
-    href: "/",
-    icon: Home,
-    description: "Landing pública",
-  },
-  {
-    title: "Dashboard",
+    title: "Panel de control",
     href: "/dashboard",
     icon: LayoutDashboard,
     description: "Centro de control",
   },
   {
-    title: "Investigación de mercado",
+    title: "Investigación",
     href: "/market-research",
     icon: Search,
     description: "Análisis de nichos con IA",
@@ -48,7 +49,7 @@ export const navItems: NavItem[] = [
     description: "Espía anuncios activos en la Biblioteca de Meta",
   },
   {
-    title: "Constructor de productos",
+    title: "Productos",
     href: "/product-builder",
     icon: Package,
     description: "Creación de productos digitales",
@@ -60,13 +61,13 @@ export const navItems: NavItem[] = [
     description: "Generación de ebooks con IA",
   },
   {
-    title: "Estudio de contenido",
+    title: "Contenido",
     href: "/content-studio",
     icon: Megaphone,
     description: "Contenido multiplataforma (IG, TikTok, X, email)",
   },
   {
-    title: "Constructor de embudos",
+    title: "Embudos de venta",
     href: "/funnel-builder",
     icon: Filter,
     description: "Embudos de venta (landing, emails, upsells)",

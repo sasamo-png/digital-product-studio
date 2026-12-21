@@ -31,10 +31,9 @@ export async function GET(request: Request) {
     });
     return NextResponse.json(items.map(serializeContent));
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error desconocido.";
-    console.error("[content] fallo al listar:", message);
+    console.error("[content] fallo al listar:", err instanceof Error ? err.name : "Error");
     return NextResponse.json(
-      { error: `No se pudo cargar el contenido: ${message}` },
+      { error: `No se pudo cargar el contenido.` },
       { status: 500 }
     );
   }

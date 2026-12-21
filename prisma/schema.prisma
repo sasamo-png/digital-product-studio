@@ -259,3 +259,43 @@ model Settings {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+model StudioItem {
+  id        String @id @default(cuid())
+  kind      String
+  file      Bytes?
+  mime      String?
+  title     String
+  data      Json
+  revision  Int @default(1)
+  updatedAt DateTime @updatedAt
+
+  @@index([kind, updatedAt])
+}
+
+model Resource {
+ id String @id
+ kind String
+ title String
+ body String
+ category String
+ source String
+ example String
+}
+model AutomationRun {
+ id String @id @default(cuid())
+ flow String
+ title String
+ scheduled DateTime
+ started DateTime @default(now())
+ updated DateTime @updatedAt
+ status String
+ detail String
+ @@unique([flow, scheduled])
+ @@index([started])
+}
+model AutomationConfig {
+ id String @id
+ value String
+ updated DateTime @updatedAt
+}

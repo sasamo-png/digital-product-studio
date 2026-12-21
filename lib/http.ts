@@ -35,18 +35,25 @@ export async function readJsonBody(
   // Un fallo al leer el cuerpo (cliente aborta el stream, transfer-encoding
   // corrupto, …) se loguea y se trata como cuerpo inválido (400), en vez de
   // propagar un error inesperado que la route enmascararía sin traza.
-  let text: string;
+  const reader = request.body?.getReader();
+  if (!reader) return undefined;
+  const decoder = new TextDecoder();
+  let text = "", bytes = 0;
   try {
-    text = await request.text();
-  } catch (err) {
-    console.error("[http] no se pudo leer el cuerpo de la petición:", err);
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > maxBytes) {
+        void reader.cancel().catch(() => {});
+        throw new BodyTooLargeError();
+      }
+      text += decoder.decode(value, {stream:true});
+    }
+    text += decoder.decode();
+  } catch (error) {
+    if (error instanceof BodyTooLargeError) throw error;
     throw new InvalidJsonError();
-  }
-
-  // `text.length` cuenta unidades UTF-16; como cota superior basta para frenar
-  // abusos sin necesidad de codificar a bytes.
-  if (text.length > maxBytes) {
-    throw new BodyTooLargeError();
   }
   if (!text) return undefined;
 

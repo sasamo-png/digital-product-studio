@@ -70,7 +70,8 @@ export default function AnalyticsPage() {
   }, []);
 
   useEffect(() => {
-    load();
+    const timer = setTimeout(() => { void load(); }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   return (

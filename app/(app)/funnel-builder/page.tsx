@@ -71,8 +71,8 @@ export default function FunnelBuilderPage() {
   }, []);
 
   useEffect(() => {
-    loadProducts();
-    loadFunnels();
+    const initial=setTimeout(()=>{void loadProducts();void loadFunnels()},0);
+    return ()=>clearTimeout(initial);
   }, [loadProducts, loadFunnels]);
 
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
