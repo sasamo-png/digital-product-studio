@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -23,3 +23,13 @@ jobs:
       - run: npm run check
       - run: npm run package:nas
       - run: npm test
+      - name: Compilar el perfil de Vercel sin credenciales
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          VERCEL: "1"
+          VERCEL_ENV: production
+          VERCEL_DEPLOYMENT_ID: dpl_local_ci
+          BLOB_STORE_ID: store_local_ci
+        run: |
+          node scripts/cloud.cjs
+          git diff --exit-code -- lib/prisma.ts
