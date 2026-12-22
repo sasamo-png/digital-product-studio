@@ -219,6 +219,10 @@ export async function scanLibrary(
     protocolTimeout: 20000,
     args: [
       "--no-sandbox",
+      "--no-zygote",
+      "--single-process",
+      "--disable-software-rasterizer",
+      "--window-size=1365,1050",
       "--disable-dev-shm-usage",
       "--disable-gpu",
       "--lang=pt-BR",
@@ -229,10 +233,21 @@ export async function scanLibrary(
       LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH,
       FONTCONFIG_PATH: process.env.FONTCONFIG_PATH,
     },
-    defaultViewport: { width: 1365, height: 1050 },
+    defaultViewport: null,
   });
   try {
-    const page = await browser.newPage();
+    // Use the initial tab in the serverless process. A second renderer can
+    // exhaust the process limit before Chromium has attached its first frame.
+    const page = (await browser.pages())[0] ?? (await browser.newPage());
+    for (let attempt = 0; ; attempt++) {
+      try {
+        page.mainFrame();
+        break;
+      } catch (error) {
+        if (attempt >= 30 || page.isClosed() || !browser.connected) throw error;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    }
     await page.setExtraHTTPHeaders({
       "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
     });
