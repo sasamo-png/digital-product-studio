@@ -28,7 +28,7 @@ export function proxy(req: NextRequest) {
       { status: 503 },
     );
   if (
-    req.nextUrl.pathname === "/api/automation/sync" &&
+    (req.nextUrl.pathname === "/api/automation/sync" || req.nextUrl.pathname === "/api/radar") &&
     req.method === "POST" &&
     validPeer(req)
   )

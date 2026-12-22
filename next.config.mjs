@@ -4,11 +4,24 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   output: process.env.DPS_PACK === "1" ? "standalone" : undefined,
-  ...(cloud
+  serverExternalPackages: [
+    "@sparticuz/chromium",
+    "puppeteer-core",
+    ...(cloud ? ["@studio/db"] : []),
+  ],
+  outputFileTracingIncludes: {
+    ...(cloud
+      ? { "/*": ["./prisma/blank.sqlite", "./node_modules/@studio/db/**/*"] }
+      : {}),
+    "/api/radar": ["./node_modules/@sparticuz/chromium/bin/**/*"],
+  },
+  ...(process.env.DPS_PACK === "1"
     ? {
-        serverExternalPackages: ["@studio/db"],
-        outputFileTracingIncludes: {
-          "/*": ["./prisma/blank.sqlite", "./node_modules/@studio/db/**/*"],
+        outputFileTracingExcludes: {
+          "/api/radar": [
+            "./node_modules/@sparticuz/chromium/**/*",
+            "./node_modules/puppeteer-core/**/*",
+          ],
         },
       }
     : {}),

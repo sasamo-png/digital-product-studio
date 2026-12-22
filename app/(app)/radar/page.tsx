@@ -26,7 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { apiKeyHeaders, useApiKey } from "@/lib/use-api-key";
-import { RADAR_COUNTRIES, type RadarAd, type RadarResult } from "@/lib/radar";
+import { buildAdsLibraryUrl, RADAR_COUNTRIES, type RadarAd, type RadarResult } from "@/lib/radar";
 
 const selectClass =
   "h-10 rounded-md border border-input bg-background px-3 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -36,6 +36,7 @@ type TypeFilter = "all" | "video" | "image";
 
 export default function RadarPage() {
   const [keyword, setKeyword] = useState("");
+  const [searched, setSearched] = useState({keyword:"",country:"ALL"});
   const [country, setCountry] = useState("ALL");
   const [minAds, setMinAds] = useState(3);
   const [loading, setLoading] = useState(false);
@@ -59,7 +60,7 @@ export default function RadarPage() {
   const advOf = (a: RadarAd) => a.advertiser || data?.pageName || "Desconocido";
 
   const counts = useMemo(() => {
-    const c: Record<string, number> = {};
+    const c: Record<string, number> = Object.create(null);
     if (data) for (const a of data.ads) c[advOf(a)] = (c[advOf(a)] || 0) + 1;
     return c;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -103,22 +104,24 @@ export default function RadarPage() {
   async function runSearch(kw: string) {
     const term = kw.trim();
     if (!term) return;
+    setSearched({keyword:term,country});
+    setTypeFilter("all");
     setError(null);
     setElapsed(0);
     setLoading(true);
     setData(null);
     setSelectedAdv(null);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 150_000);
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 150_000);
       const res = await fetch("/api/radar", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...apiKeyHeaders() },
         body: JSON.stringify({ keyword: term, country }),
         signal: controller.signal,
       });
-      clearTimeout(timeout);
-      const json = await res.json();
+      const json = await res.json().catch(()=>null);
+      if (!json) throw new Error("El servidor no respondió a tiempo. Prueba con otro país o abre la búsqueda en Meta.");
       if (!res.ok) throw new Error(json?.error || "No se pudo completar el análisis.");
       setData(json as RadarResult);
     } catch (err) {
@@ -130,6 +133,7 @@ export default function RadarPage() {
             : "Error inesperado."
       );
     } finally {
+      clearTimeout(timeout);
       setLoading(false);
     }
   }
@@ -149,6 +153,7 @@ export default function RadarPage() {
 
   function exportData(fmt: "csv" | "json") {
     if (!data || !shown.length) return;
+    const {keyword,country}=searched;
     const rows = shown.map((a) => ({
       anunciante: advOf(a),
       anuncios_activos: counts[advOf(a)] || 1,
@@ -177,7 +182,11 @@ export default function RadarPage() {
       downloadBlob(JSON.stringify(payload, null, 2), `${fname}.json`, "application/json");
     } else {
       const headers = Object.keys(rows[0]);
-      const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const cell = (v: unknown) => {
+        const raw = String(v ?? "");
+        const safe = /^[=+@\-\t\r]/.test(raw) ? "'" + raw : raw;
+        return `"${safe.replace(/"/g, '""')}"`;
+      };
       const csv = [headers.join(",")]
         .concat(rows.map((r) => headers.map((h) => cell((r as Record<string, unknown>)[h])).join(",")))
         .join("\r\n");
@@ -201,8 +210,7 @@ export default function RadarPage() {
           Radar de Anuncios
         </h1>
         <p className="text-muted-foreground">
-          Espía ofertas activas en la Biblioteca de Anuncios de Meta: detecta
-          quién más escala, mira sus creativos y exporta los datos.
+          Explora anuncios activos de Meta, compara anunciantes y exporta los resultados.
         </p>
       </div>
 
@@ -214,8 +222,7 @@ export default function RadarPage() {
             Buscar anuncios
           </CardTitle>
           <CardDescription>
-            Por palabra clave (un nicho) o por nombre de un anunciante. Cada
-            análisis tarda ~60s.
+            Busca por tema, dominio o anunciante. El análisis de la muestra puede tardar hasta un minuto.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -255,7 +262,7 @@ export default function RadarPage() {
                 min={1}
                 className="w-28"
                 value={minAds}
-                onChange={(e) => setMinAds(Math.max(1, Number(e.target.value) || 1))}
+                onChange={(e) => { setSelectedAdv(null); setMinAds(Math.max(1, Number(e.target.value) || 1)); }}
                 disabled={loading}
               />
             </div>
@@ -280,12 +287,17 @@ export default function RadarPage() {
                 El nicho se clasificará con tu IA (OpenAI).
               </>
             ) : (
-              "Sin API key, el nicho lo estima el robot. Añade tu key en Ajustes para clasificarlo con IA."
+              "Puedes buscar sin clave de OpenAI. El Radar estimará el nicho a partir del texto de los anuncios."
             )}
           </p>
 
+          {searched.keyword && !loading && (
+            <a href={buildAdsLibraryUrl(searched.keyword,searched.country)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+              Ver «{searched.keyword}» en la Biblioteca de Meta <ExternalLink className="h-4 w-4" />
+            </a>
+          )}
           {error && (
-            <div className="mt-4 flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+            <div role="alert" className="mt-4 flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -293,16 +305,24 @@ export default function RadarPage() {
         </CardContent>
       </Card>
 
-      {data && (
+      {data && !data.ads.length && (
+        <p role="status" className="rounded-lg border bg-card p-4 text-sm">Meta no encontró anuncios activos para «{searched.keyword}». Prueba otro término o país.</p>
+      )}
+      {data && data.ads.length > 0 && (
         <>
-          {/* Estado / página detectada */}
+          {topRank.length === 0 && (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/25 bg-primary/5 p-4 text-sm">
+              <span>Anuncios encontrados en la muestra: {data.ads.length}. Ningún anunciante alcanza el mínimo de {minAds} en esta muestra. El máximo es {rank[0]?.[1]}.</span>
+              <Button size="sm" onClick={()=>{setMinAds(1);setSelectedAdv(null);setTypeFilter("all")}}>Mostrar todos los anuncios</Button>
+            </div>
+          )}
           <p className="text-sm text-muted-foreground">
-            Página destacada: <span className="font-semibold text-foreground">{data.pageName}</span>
+            Muestra de «{searched.keyword}» · Página destacada: <span className="font-semibold text-foreground">{data.pageName}</span>
           </p>
 
           {/* KPIs */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Kpi k="Resultados activos" v={data.activeResultsCount?.toLocaleString("es-ES") ?? "—"} />
+            <Kpi k="Activos estimados por Meta" v={data.activeResultsCount?.toLocaleString("es-ES") ?? "—"} />
             <Kpi k="Anuncios extraídos" v={String(data.adsExtracted)} />
             <Kpi
               k={data.nicheSource === "ia" ? "Nicho (IA)" : "Nicho (robot)"}
@@ -340,7 +360,7 @@ export default function RadarPage() {
               <CardDescription>
                 Anunciantes con ≥ {minAds} anuncios <b>en esta búsqueda</b> (ajusta el mínimo arriba).
                 El número es cuántos aparecen aquí, no su total. Clic para filtrar; luego puedes
-                analizar <b>todos</b> sus anuncios.
+                buscar por su nombre.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -440,14 +460,14 @@ export default function RadarPage() {
                 disabled={loading}
                 onClick={() => deepScanAdvertiser(selectedAdv)}
               >
-                <Search className="h-4 w-4" /> Ver TODOS los anuncios de «{selectedAdv}» (nuevo análisis ~60s)
+                <Search className="h-4 w-4" /> Buscar anuncios de «{selectedAdv}» (nuevo análisis ~60s)
               </Button>
             )}
             {shown.length === 0 ? (
               <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
                 {typeFilter !== "all"
                   ? `No hay anuncios de tipo ${typeFilter === "video" ? "vídeo" : "imagen"} en la selección. Cambia el filtro de tipo.`
-                  : `Ningún anunciante alcanza ${minAds} anuncios en esta muestra. Baja el mínimo o pulsa un anunciante del Top.`}
+                  : `Ningún anunciante alcanza ${minAds} anuncios en esta muestra. Baja el mínimo.`}
               </p>
             ) : (
               <div className="space-y-8">

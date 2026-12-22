@@ -179,6 +179,14 @@ export type RawRadar = {
 };
 
 // Convierte el JSON del robot en un DTO en español, listo para renderizar.
+function safeUrl(value?:string) {
+  if(!value)return null;
+  try {
+    const url=new URL(value);
+    if(url.protocol==="https:" || url.protocol==="http:")return url.href;
+  } catch { return null; }
+  return null;
+}
 export function serializeRadar(raw: RawRadar): RadarResult {
   const rawAds = Array.isArray(raw.ads) ? raw.ads : [];
   const ads: RadarAd[] = rawAds.map((a) => {
@@ -198,12 +206,12 @@ export function serializeRadar(raw: RawRadar): RadarResult {
       creativeType: tr(TYPE_ES, a.creativeType) || "no identificado",
       mediaKind,
       copy: a.copyPreview ?? "",
-      landing,
+      landing: safeUrl(landing ?? undefined),
       libraryUrl: a.libraryId
         ? `https://www.facebook.com/ads/library/?id=${a.libraryId}`
         : null,
-      image: a.images?.[0] ?? null,
-      video: a.videos?.[0] ?? null,
+      image: safeUrl(a.images?.[0]),
+      video: safeUrl(a.videos?.[0]),
     };
   });
 
