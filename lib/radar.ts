@@ -35,6 +35,8 @@ export interface RadarScan {
   minimum: number;
   scrolls: number;
   extraCountries?: string[];
+  executor?: "NAS";
+  reviewed?: number;
   stop: "target" | "stalled" | "end" | "limit" | "time";
 }
 
@@ -275,4 +277,21 @@ export function serializeRadar(raw: RawRadar): RadarResult {
     ads,
     analyzedAt: raw.analyzedAt ?? null,
   };
+}
+
+export type RadarJob = {
+  id: string;
+  keyword: string;
+  country: string;
+  minAds: number;
+  status: "queued" | "running" | "waiting" | "done" | "cancelled" | "error";
+  created: number;
+  updated: number;
+  version?: string;
+  progress?: {scrolls:number; unique:number; best:number; country:string; media:string};
+  result?: RadarResult;
+  error?: string;
+};
+export function isSearching(status: RadarJob["status"]){
+  return status==="queued" || status==="running" || status==="waiting";
 }

@@ -86,3 +86,10 @@ function startWorker() {
   setInterval(tick, 12000);
 }
 if (fs.existsSync("/keys/automation")) startWorker();
+
+// This process survives browser tabs and individual Next requests.
+if (fs.existsSync("/keys/cloud-sync") && process.env.STUDIO_VERSION) {
+  import("./radar/radar-worker.mjs")
+    .then(({startRadar})=>startRadar())
+    .catch(()=>console.warn("No se pudo iniciar el ejecutor del Radar."));
+}

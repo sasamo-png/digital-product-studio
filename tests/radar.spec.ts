@@ -103,3 +103,50 @@ test("Fusiona una ficha visible con los anuncios que comparten creatividad",()=>
   expect(cards.size).toBe(1);
   expect(cards.get("10203").activeAds).toBe(50);
 });
+
+test("La búsqueda en el NAS se recupera al recargar y se puede detener",async({page})=>{
+  const job={id:"7b37fe0a-372d-439f-a8b7-d25bfce176e8",keyword:"quiz.app",country:"ALL",minAds:50,
+    created:Date.now()-180000,updated:Date.now(),status:"running",
+    progress:{unique:405,scrolls:302,best:47,country:"BR",media:"all"}};
+  let cancelled=false;
+  await page.route("**/api/radar*", async route=>{
+    const req=route.request();
+    if(req.method()==="POST"){
+      expect(req.postDataJSON()).toEqual({op:"cancel",id:job.id});
+      cancelled=true;
+    }
+    await route.fulfill({json:{job:cancelled?{...job,status:"cancelled"}:job}});
+  });
+  await page.goto("/radar");
+  await expect(page.getByText(/405 fichas únicas/)).toBeVisible();
+  await page.reload();
+  await expect(page.locator("#kw")).toHaveValue("quiz.app");
+  await page.getByRole("button",{name:"Detener búsqueda"}).click();
+  await expect(page.getByText("Búsqueda detenida.")).toBeVisible();
+  expect(cancelled).toBe(true);
+});
+test("El navegador sin enlace de NAS no puede suministrar resultados",async({request})=>{
+  for(const op of ["claim","progress","fault","done"]){
+    expect((await request.post("/api/radar",{data:{op}})).status()).toBe(403);
+  }
+});
+test("Una consulta aceptada devuelve el resultado del mismo trabajo",async({page})=>{
+  const job={id:"aafb4418-3c42-4a61-a83d-a326f344a46a",keyword:"quiz.app",country:"ALL",minAds:50,
+    created:Date.now(),updated:Date.now(),status:"queued"};
+  let started=false;
+  await page.route("**/api/radar*", async route=>{
+    if(route.request().method()==="POST"){
+      started=true;
+      return route.fulfill({status:202,json:{job}});
+    }
+    return route.fulfill({json:{job:!started?null:{...job,status:"done",result:serializeRadar({
+      ads:[{libraryId:"4444444",advertiser:"Ejemplo",activeAds:51}],
+      scan:{executor:"NAS",minimum:50,stop:"target",scrolls:180}
+    })}}});
+  });
+  await page.goto("/radar");
+  await page.locator("#kw").fill("quiz.app");
+  await page.getByRole("button",{name:"Analizar",exact:true}).click();
+  await expect(page.getByText(/NAS · Se alcanzó el objetivo/)).toBeVisible({timeout:12000});
+  await expect(page.getByText(/180 desplazamientos/)).toBeVisible();
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Radar,
   Search,
@@ -26,7 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { apiKeyHeaders, useApiKey } from "@/lib/use-api-key";
-import { buildAdsLibraryUrl, RADAR_COUNTRIES, type RadarAd, type RadarResult } from "@/lib/radar";
+import { buildAdsLibraryUrl, RADAR_COUNTRIES, isSearching, type RadarJob, type RadarAd, type RadarResult } from "@/lib/radar";
 
 const selectClass =
   "h-10 rounded-md border border-input bg-background px-3 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -49,6 +49,75 @@ export default function RadarPage() {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
 
   const { hasKey } = useApiKey();
+  const [job,setJob]=useState<RadarJob|null>(null);
+  const [syncLost,setSyncLost]=useState(false);
+  const generation=useRef(0);
+  const active=job&&isSearching(job.status)?job.id:null;
+  const recover=useRef(true);
+
+  function display(next:RadarJob){
+    setJob(next);
+    setSyncLost(false);
+    setKeyword(next.keyword);
+    setCountry(next.country);
+    setMinAds(next.minAds);
+    setSearched({keyword:next.keyword,country:next.country});
+    setLoading(isSearching(next.status));
+    setElapsed(Math.max(0,Math.floor((Date.now()-next.created)/1000)));
+    setData(next.result||null);
+    setError(next.error||null);
+  }
+
+  useEffect(()=>{
+    if(!active&&!recover.current)return;
+    const token=generation.current;
+    let closed=false;
+    let timer:ReturnType<typeof setTimeout>;
+    const poll=async()=>{
+      try{
+        const res=await fetch("/api/radar?state=latest",{cache:"no-store",signal:AbortSignal.timeout(20000)});
+        if(!res.ok)throw Error();
+        const {job:next}:{job:RadarJob|null}=await res.json();
+        if(closed||token!==generation.current)return;
+        recover.current=false;
+        if(!next){
+          if(active){setLoading(false);setJob(null);setError("La búsqueda ya no está disponible.")}
+          return;
+        }
+        display(next);
+        if(!isSearching(next.status)){
+          if(next.result&&active===next.id&&hasKey){
+            const ai=await fetch("/api/radar",{method:"POST",headers:{"Content-Type":"application/json",...apiKeyHeaders()},
+              body:JSON.stringify({op:"niche",id:next.id})}).catch(()=>null);
+            if(ai?.ok){
+              const enriched=await ai.json().catch(()=>null);
+              if(enriched&&token===generation.current)setData(enriched);
+            }
+          }
+          return;
+        }
+        if(active!==next.id)return;
+      }catch{
+        if(closed||token!==generation.current)return;
+        if(!active)return;
+        setSyncLost(true);
+      }
+      timer=setTimeout(poll,5000);
+    };
+    timer=setTimeout(poll,active?3000:0);
+    return ()=>{closed=true;clearTimeout(timer)};
+  },[active,hasKey]);
+
+  async function cancel(){
+    if(!active)return;
+    try{
+      const res=await fetch("/api/radar",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({op:"cancel",id:active})});
+      if(!res.ok)throw Error();
+      const next=await res.json();
+      if(next.job?.id===active){generation.current++;display(next.job)}
+    }catch{setError("No se ha podido confirmar la cancelación. Vuelve a intentarlo.")}
+  }
 
   // Contador de tiempo en vivo durante el escaneo.
   useEffect(() => {
@@ -104,6 +173,10 @@ export default function RadarPage() {
   async function runSearch(kw: string) {
     const term = kw.trim();
     if (!term) return;
+    generation.current++;
+    recover.current=false;
+    setJob(null);
+    setSyncLost(false);
     setSearched({keyword:term,country});
     setTypeFilter("all");
     setError(null);
@@ -111,31 +184,20 @@ export default function RadarPage() {
     setLoading(true);
     setData(null);
     setSelectedAdv(null);
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 150_000);
     try {
       const res = await fetch("/api/radar", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...apiKeyHeaders() },
         body: JSON.stringify({ keyword: term, country, minAds }),
-        signal: controller.signal,
       });
       const json = await res.json().catch(()=>null);
-      if (!json) throw new Error("El servidor no respondió a tiempo. Prueba con otro país o abre la búsqueda en Meta.");
-      if (!res.ok) throw new Error(json?.error || "No se pudo completar el análisis.");
+      if (!res.ok||!json) throw new Error(json?.error || "No se pudo completar el análisis.");
+      if(json.job){display(json.job);return}
       setData(json as RadarResult);
     } catch (err) {
-      setError(
-        err instanceof Error && err.name === "AbortError"
-          ? "El análisis tardó demasiado. Inténtalo de nuevo."
-          : err instanceof Error
-            ? err.message
-            : "Error inesperado."
-      );
-    } finally {
-      clearTimeout(timeout);
-      setLoading(false);
+      setError(err instanceof Error ? err.message : "Error inesperado.");
     }
+    setLoading(false);
   }
 
   function handleSearch(e: React.FormEvent) {
@@ -223,7 +285,7 @@ export default function RadarPage() {
             Buscar anuncios
           </CardTitle>
           <CardDescription>
-            El Radar recorre los resultados de Meta hasta encontrar un anunciante que alcance el mínimo. La búsqueda puede tardar hasta dos minutos.
+            El NAS busca hasta que un anunciante alcance el mínimo o detengas la búsqueda. Puedes cerrar esta página y volver más tarde.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -293,6 +355,20 @@ export default function RadarPage() {
             )}
           </p>
 
+          {active && job && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 p-4">
+              <div role="status" className="space-y-1 text-sm">
+                <p className="font-medium">{syncLost ? "Recuperando la conexión con el NAS…" :
+                  job.status==="queued" ? "En cola · Esperando al NAS" :
+                  job.created+elapsed*1000-job.updated>90000 ? "Esperando a que el NAS retome la búsqueda" :
+                  job.status==="waiting" ? "Sin coincidencias por ahora · El NAS volverá a comprobarlo" :
+                  "Buscando en el NAS · "+(job.progress?.country||job.country)}</p>
+                {job.progress&&<p className="text-muted-foreground">{job.progress.scrolls} desplazamientos · {job.progress.unique} fichas únicas · Máximo por anunciante {job.progress.best} de {job.minAds}</p>}
+              </div>
+              <Button type="button" variant="outline" onClick={cancel}>Detener búsqueda</Button>
+            </div>
+          )}
+          {job?.status==="cancelled"&&<p role="status" className="mt-3 text-sm">Búsqueda detenida.</p>}
           {searched.keyword && !loading && (
             <a href={buildAdsLibraryUrl(searched.keyword,searched.country)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
               Ver «{searched.keyword}» en la Biblioteca de Meta <ExternalLink className="h-4 w-4" />
@@ -315,7 +391,7 @@ export default function RadarPage() {
           {data.scan && (
             <div role="status" className="rounded-lg border bg-card px-4 py-3 text-sm">
               <strong>{({
-                target: "Se alcanzó el objetivo de " + data.scan.minimum + " anuncios activos por anunciante.",
+                target: (data.scan.executor==="NAS"?"NAS · ":"")+"Se alcanzó el objetivo de " + data.scan.minimum + " anuncios activos por anunciante.",
                 end: "Meta indicó que no quedan más resultados.",
                 stalled: "Meta dejó de cargar fichas nuevas. Mostramos la muestra disponible.",
                 limit: "Se alcanzó el límite de fichas de esta búsqueda.",
