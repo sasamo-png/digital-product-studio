@@ -38,7 +38,7 @@ export default function RadarPage() {
   const [keyword, setKeyword] = useState("");
   const [searched, setSearched] = useState({keyword:"",country:"ALL"});
   const [country, setCountry] = useState("ALL");
-  const [minAds, setMinAds] = useState(3);
+  const [minAds, setMinAds] = useState(50);
   const [loading, setLoading] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -57,13 +57,14 @@ export default function RadarPage() {
     return () => clearInterval(id);
   }, [loading]);
 
-  const advOf = (a: RadarAd) => a.advertiser || data?.pageName || "Desconocido";
+  const advOf = (a: RadarAd) => a.advertiser || "Sin identificar";
 
   const counts = useMemo(() => {
     const c: Record<string, number> = Object.create(null);
-    if (data) for (const a of data.ads) c[advOf(a)] = (c[advOf(a)] || 0) + 1;
+    if (data) for (const a of data.ads) {
+      if (a.advertiser) c[a.advertiser] = (c[a.advertiser] || 0) + a.activeAds;
+    }
     return c;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
   const rank = useMemo(
@@ -98,7 +99,6 @@ export default function RadarPage() {
           advOf(x).localeCompare(advOf(y))
       );
     return arr;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, selectedAdv, minAds, typeFilter, sortBy, counts]);
 
   async function runSearch(kw: string) {
@@ -117,7 +117,7 @@ export default function RadarPage() {
       const res = await fetch("/api/radar", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...apiKeyHeaders() },
-        body: JSON.stringify({ keyword: term, country }),
+        body: JSON.stringify({ keyword: term, country, minAds }),
         signal: controller.signal,
       });
       const json = await res.json().catch(()=>null);
@@ -156,7 +156,8 @@ export default function RadarPage() {
     const {keyword,country}=searched;
     const rows = shown.map((a) => ({
       anunciante: advOf(a),
-      anuncios_activos: counts[advOf(a)] || 1,
+      anuncios_activos_anunciante: counts[advOf(a)] || a.activeAds,
+      anuncios_agrupados: a.activeAds,
       tipo: a.creativeType,
       cta: a.cta || "",
       fecha_inicio: a.startedAt,
@@ -222,7 +223,7 @@ export default function RadarPage() {
             Buscar anuncios
           </CardTitle>
           <CardDescription>
-            Busca por tema, dominio o anunciante. El análisis de la muestra puede tardar hasta un minuto.
+            El Radar recorre los resultados de Meta hasta encontrar un anunciante que alcance el mínimo. La búsqueda puede tardar hasta dos minutos.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -260,6 +261,7 @@ export default function RadarPage() {
                 id="minAds"
                 type="number"
                 min={1}
+                max={1000000}
                 className="w-28"
                 value={minAds}
                 onChange={(e) => { setSelectedAdv(null); setMinAds(Math.max(1, Number(e.target.value) || 1)); }}
@@ -270,7 +272,7 @@ export default function RadarPage() {
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Analizando… {elapsed}s
+                  Buscando {minAds} o más… {elapsed}s
                 </>
               ) : (
                 <>
@@ -310,9 +312,26 @@ export default function RadarPage() {
       )}
       {data && data.ads.length > 0 && (
         <>
+          {data.scan && (
+            <div role="status" className="rounded-lg border bg-card px-4 py-3 text-sm">
+              <strong>{({
+                target: "Se alcanzó el objetivo de " + data.scan.minimum + " anuncios activos por anunciante.",
+                end: "Meta indicó que no quedan más resultados.",
+                stalled: "Meta dejó de cargar fichas nuevas. Mostramos la muestra disponible.",
+                limit: "Se alcanzó el límite de fichas de esta búsqueda.",
+                time: "Se agotó el tiempo de búsqueda. Mostramos la muestra disponible.",
+              })[data.scan.stop]}</strong>
+              <p className="mt-1 text-muted-foreground">
+                {data.scan.scrolls} desplazamientos · {data.ads.length} fichas únicas · {data.ads.reduce((n, ad) => n + ad.activeAds, 0)} anuncios activos en la muestra.
+                {!!data.scan.extraCountries?.length && (
+                  <span className="block">Búsqueda mundial ampliada con consultas por país ({data.scan.extraCountries.join(", ")}).</span>
+                )}
+              </p>
+            </div>
+          )}
           {topRank.length === 0 && (
             <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/25 bg-primary/5 p-4 text-sm">
-              <span>Anuncios encontrados en la muestra: {data.ads.length}. Ningún anunciante alcanza el mínimo de {minAds} en esta muestra. El máximo es {rank[0]?.[1]}.</span>
+              <span>Fichas leídas: {data.ads.length}. Ningún anunciante alcanza el mínimo de {minAds} en esta muestra. El máximo es {rank[0]?.[1]}.</span>
               <Button size="sm" onClick={()=>{setMinAds(1);setSelectedAdv(null);setTypeFilter("all")}}>Mostrar todos los anuncios</Button>
             </div>
           )}
@@ -323,7 +342,7 @@ export default function RadarPage() {
           {/* KPIs */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <Kpi k="Activos estimados por Meta" v={data.activeResultsCount?.toLocaleString("es-ES") ?? "—"} />
-            <Kpi k="Anuncios extraídos" v={String(data.adsExtracted)} />
+            <Kpi k="Fichas únicas" v={String(data.adsExtracted)} />
             <Kpi
               k={data.nicheSource === "ia" ? "Nicho (IA)" : "Nicho (robot)"}
               v={data.niche}
@@ -359,8 +378,7 @@ export default function RadarPage() {
               </CardTitle>
               <CardDescription>
                 Anunciantes con ≥ {minAds} anuncios <b>en esta búsqueda</b> (ajusta el mínimo arriba).
-                El número es cuántos aparecen aquí, no su total. Clic para filtrar; luego puedes
-                buscar por su nombre.
+                Cada ficha se cuenta una vez y suma los anuncios activos que Meta agrupa en ella. Pulsa un anunciante para ver sus creatividades.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -460,7 +478,7 @@ export default function RadarPage() {
                 disabled={loading}
                 onClick={() => deepScanAdvertiser(selectedAdv)}
               >
-                <Search className="h-4 w-4" /> Buscar anuncios de «{selectedAdv}» (nuevo análisis ~60s)
+                <Search className="h-4 w-4" /> Buscar anuncios de «{selectedAdv}» (nuevo análisis)
               </Button>
             )}
             {shown.length === 0 ? (
@@ -494,7 +512,7 @@ export default function RadarPage() {
                           <h3 className="text-base font-semibold">{name}</h3>
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-500">
                             <Flame className="h-3 w-3" />
-                            {counts[name] || ads.length} en esta búsqueda
+                            {counts[name] || ads.length} anuncios activos · {ads.length} fichas visibles
                           </span>
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -563,6 +581,7 @@ function AdCard({ ad, count }: { ad: RadarAd; count: number }) {
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Badge variant="secondary">{ad.creativeType}</Badge>
+          {ad.activeAds > 1 && <Badge variant="outline">{ad.activeAds} anuncios agrupados</Badge>}
           {ad.cta && <Badge variant="outline">{ad.cta}</Badge>}
           {ad.startedAt !== "—" && <Badge variant="outline">📅 {ad.startedAt}</Badge>}
         </div>

@@ -1,132 +1,16 @@
-import { buildAdsLibraryUrl, dateScore, type RawRadar } from "./radar";
+import { buildAdsLibraryUrl, dateScore, radarSample, type RawRadar, type RadarScan } from "./radar";
+
+import { browseAds } from "./radar-scroll.mjs";
 
 type Card = NonNullable<RawRadar["ads"]>[number];
 let executable: Promise<string> | undefined;
-
-// Runs in the public library page. Keep this function self-contained.
-function visibleCards() {
-  if (!document.body) return { cards: [], total: null, empty: false };
-  const text = document.body.innerText;
-  const count = text.match(
-    /(?:^|\n)\s*~?\s*([\d.,\s]+)\s+(?:resultados?|results?)\b/i,
-  );
-  const cards: Card[] = [];
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  const labels =
-    /(?:Identificação da biblioteca|Library ID|Identificador de la biblioteca|ID de la biblioteca)\s*:/i;
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (!labels.test(n.nodeValue || "")) continue;
-    let box = n.parentElement;
-    while (box && box !== document.body) {
-      const lines = box.innerText
-        .replaceAll("\u200b", "")
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean);
-      const index = lines.findIndex((l) =>
-        /^(Patrocinado|Sponsored|Publicidad)$/i.test(l),
-      );
-      if (index > 0) {
-        const ids = lines.filter((l) => labels.test(l));
-        const id = ids[0]?.match(/:\s*(\d{5,})/)?.[1];
-        if (!id || ids.length !== 1) break;
-        const day = lines.find((l) =>
-          /Veiculação iniciada em|En circulación desde el|Started running on/i.test(
-            l,
-          ),
-        );
-        const video = box.querySelector("video");
-        const videoUrl = video?.currentSrc || video?.src;
-        const image =
-          video?.poster ||
-          Array.from(box.querySelectorAll("img"))
-            .filter((i) => i.width >= 120 || i.naturalWidth >= 300)
-            .sort((a, b) => b.width - a.width)[0]?.src;
-        const links = Array.from(
-          box.querySelectorAll("a[href]"),
-          (a) => (a as HTMLAnchorElement).href,
-        );
-        const landingPages: string[] = [];
-        for (const link of links) {
-          try {
-            let u = new URL(link);
-            if (
-              u.hostname === "l.facebook.com" ||
-              u.hostname === "lm.facebook.com"
-            )
-              u = new URL(u.searchParams.get("u") || "");
-            if (
-              !/^https?:$/.test(u.protocol) ||
-              /(^|\.)(facebook\.com|instagram\.com|fbcdn\.net)$/.test(
-                u.hostname,
-              )
-            )
-              continue;
-            landingPages.push(u.href.slice(0, 1800));
-            break;
-          } catch {
-            continue;
-          }
-        }
-        const cta = lines.find((l) =>
-          /^(Saiba mais|Comprar agora|Inscrever-se|Baixar|Enviar mensagem|Learn more|Shop now|Sign up|Download|Más información|Comprar|Descargar)$/i.test(
-            l,
-          ),
-        );
-        const videos = videoUrl?.startsWith("https://")
-          ? [videoUrl.slice(0, 2700)]
-          : [];
-        const images = image?.startsWith("https://")
-          ? [image.slice(0, 2700)]
-          : [];
-        cards.push({
-          libraryId: id,
-          advertiser: lines[index - 1].slice(0, 200),
-          startedAt: day
-            ?.replace(
-              /^.*?(?:Veiculação iniciada em|En circulación desde el|Started running on)\s*/i,
-              "",
-            )
-            .slice(0, 60),
-          cta,
-          copyPreview: lines
-            .slice(index + 1)
-            .filter((l) => l !== cta)
-            .join("\n")
-            .slice(0, 2600),
-          creativeType: video
-            ? "vídeo"
-            : images.length
-              ? "imagem"
-              : "não identificado",
-          images,
-          videos,
-          landingPages,
-        });
-        break;
-      }
-      box = box.parentElement;
-    }
-  }
-  return {
-    cards,
-    total: count ? Number(count[1].replace(/\D/g, "")) : null,
-    empty:
-      /nenhum resultado|não encontramos (?:nenhum )?resultado|no results found|no se (?:han )?encontrado resultados/i.test(
-        text,
-      ),
-  };
-}
 
 function summarize(cards: Card[], total: number | null): RawRadar {
   const dates = cards
     .map((c) => c.startedAt)
     .filter((d): d is string => dateScore(d) > 0)
     .sort((a, b) => dateScore(a) - dateScore(b));
-  const counts = new Map<string, number>();
-  for (const c of cards)
-    if (c.advertiser)
-      counts.set(c.advertiser, (counts.get(c.advertiser) || 0) + 1);
+  const { counts } = radarSample(cards);
   const pageName = Array.from(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
   const sample = cards
     .map((c) => c.copyPreview)
@@ -200,6 +84,7 @@ function summarize(cards: Card[], total: number | null): RawRadar {
 export async function scanLibrary(
   keyword: string,
   country: string,
+  minimum: number,
 ): Promise<RawRadar> {
   const [{ default: chromium }, { default: puppeteer }] = await Promise.all([
     import("@sparticuz/chromium"),
@@ -263,39 +148,8 @@ export async function scanLibrary(
           : request.abort()
       ).catch(() => {});
     });
-    await page.goto(buildAdsLibraryUrl(keyword, country), {
-      waitUntil: "domcontentloaded",
-      timeout: 25000,
-    });
-    const end = Date.now() + 46000;
-    const cards = new Map<string, Card>();
-    let total: number | null = null,
-      lastGrowth = Date.now();
-    while (Date.now() < end && cards.size < 180) {
-      await new Promise((r) => setTimeout(r, 1300));
-      const view = await page.evaluate(visibleCards).catch((e: Error) => {
-        if (e.message.includes("Execution context was destroyed")) return null;
-        throw e;
-      });
-      if (!view) continue;
-      total = view.total ?? total;
-      const previous = cards.size;
-      for (const ad of view.cards)
-        if (ad.libraryId) cards.set(ad.libraryId, ad);
-      if (cards.size > previous) lastGrowth = Date.now();
-      if (!cards.size && (view.empty || total === 0)) return summarize([], 0);
-      if (
-        cards.size &&
-        ((total && cards.size >= total) || Date.now() - lastGrowth > 8500)
-      )
-        break;
-      if (!cards.size && Date.now() - lastGrowth > 16000) break;
-      await page.evaluate(() =>
-        window.scrollBy(0, Math.max(850, window.innerHeight * 1.8)),
-      );
-    }
-    if (!cards.size) throw Error("META_NO_READABLE_CARDS");
-    return summarize([...cards.values()].slice(0, 180), total);
+    const {cards, total, scan} = await browseAds(page, buildAdsLibraryUrl(keyword, country), minimum);
+    return {...summarize(cards,total),scan:scan as RadarScan};
   } finally {
     await browser.close();
   }

@@ -31,7 +31,15 @@ export const RADAR_COUNTRIES: RadarCountry[] = [
 
 export type RadarMediaKind = "video" | "image" | "other";
 
+export interface RadarScan {
+  minimum: number;
+  scrolls: number;
+  extraCountries?: string[];
+  stop: "target" | "stalled" | "end" | "limit" | "time";
+}
+
 export interface RadarAd {
+  activeAds: number;
   advertiser: string | null;
   libraryId: string | null;
   startedAt: string; // fecha traducida o "—"
@@ -47,6 +55,7 @@ export interface RadarAd {
 }
 
 export interface RadarResult {
+  scan?: RadarScan;
   pageName: string;
   niche: string;
   nicheSource: "ia" | "robot";
@@ -154,6 +163,8 @@ export function dateScore(s: string | null | undefined): number {
 
 // ── Forma del JSON crudo del robot ──
 type RawAd = {
+  activeAds?: number | null;
+  advertiserId?: string | null;
   advertiser?: string | null;
   libraryId?: string | null;
   startedAt?: string | null;
@@ -166,6 +177,7 @@ type RawAd = {
   videos?: string[];
 };
 export type RawRadar = {
+  scan?: RadarScan;
   ok?: boolean;
   pageName?: string;
   niche?: string;
@@ -187,8 +199,35 @@ function safeUrl(value?:string) {
   } catch { return null; }
   return null;
 }
+// Meta can represent several active ads with one creative and one library ID.
+// Keep only one copy of each card even when two scroll windows overlap.
+export function radarSample(input: RawAd[]) {
+  const unique = new Map<string, RawAd>();
+  for (const ad of input) {
+    const id = ad.libraryId || "unknown-" + unique.size;
+    if (!unique.has(id)) unique.set(id, ad);
+  }
+  const pages = new Map<string, Set<string>>();
+  for (const ad of unique.values()) {
+    const name=ad.advertiser?.trim();
+    if (!name || !ad.advertiserId) continue;
+    const ids = pages.get(name) ?? new Set<string>();
+    ids.add(ad.advertiserId);
+    pages.set(name, ids);
+  }
+  const counts = new Map<string,number>();
+  const ads = Array.from(unique.values(), ad=>{
+    const activeAds = Number.isSafeInteger(ad.activeAds) && ad.activeAds! > 0 ? ad.activeAds! : 1;
+    const name=ad.advertiser?.trim() || null;
+    const advertiser=name && (pages.get(name)?.size || 0)>1 ? name+" · "+(ad.advertiserId || ad.libraryId) : name;
+    if (advertiser) counts.set(advertiser,(counts.get(advertiser)||0)+activeAds);
+    return {...ad,activeAds,advertiser};
+  });
+  return {ads,counts};
+}
+
 export function serializeRadar(raw: RawRadar): RadarResult {
-  const rawAds = Array.isArray(raw.ads) ? raw.ads : [];
+  const { ads: rawAds } = radarSample(Array.isArray(raw.ads) ? raw.ads : []);
   const ads: RadarAd[] = rawAds.map((a) => {
     const landing =
       a.landingPages?.[0] ?? (a.domains?.[0] ? `https://${a.domains[0]}` : null);
@@ -198,7 +237,8 @@ export function serializeRadar(raw: RawRadar): RadarResult {
         ? "image"
         : "other";
     return {
-      advertiser: a.advertiser?.trim() || null,
+      advertiser: a.advertiser,
+      activeAds: a.activeAds,
       libraryId: a.libraryId ?? null,
       startedAt: translateDate(a.startedAt),
       startedScore: dateScore(a.startedAt),
@@ -223,8 +263,8 @@ export function serializeRadar(raw: RawRadar): RadarResult {
     angle: null,
     activeResultsCount:
       typeof raw.activeResultsCount === "number" ? raw.activeResultsCount : null,
-    adsExtracted:
-      typeof raw.adsExtracted === "number" ? raw.adsExtracted : ads.length,
+    adsExtracted: ads.length,
+    scan: raw.scan,
     oldestAdDate: translateDate(raw.oldestAdDate),
     newestAdDate: translateDate(raw.newestAdDate),
     validation: {

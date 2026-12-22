@@ -9,7 +9,7 @@ import { classifyRadarNiche } from "@/lib/ai/radar";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 120; // el scrapeo tarda ~60s
+export const maxDuration = 120;
 
 // Microservicio del robot (contenedor Docker aislado). Configurable por entorno.
 const RADAR_URL = process.env.RADAR_URL?.trim().replace(/\/+$/, "");
@@ -27,6 +27,7 @@ const inputSchema = z.object({
     .toUpperCase()
     .regex(/^(ALL|[A-Z]{2})$/)
     .default("ALL"),
+  minAds: z.number().int().min(1).max(1000000).default(50),
   enrich: z.boolean().optional().default(true),
 });
 
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  const { keyword, country, enrich } = parsed.data;
+  const { keyword, country, enrich, minAds } = parsed.data;
 
   // JP Radar is optional. On a paired NAS, only send the search to Vercel.
   // Keep the user's OpenAI key on the server receiving the original request.
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
   try {
     if (!RADAR_URL && process.env.VERCEL === "1") {
       const { scanLibrary } = await import("@/lib/radar-browser");
-      raw = await scanLibrary(keyword, country);
+      raw = await scanLibrary(keyword, country, minAds);
     } else {
       const url = buildAdsLibraryUrl(keyword, country);
       const endpoint = connection
@@ -86,7 +87,7 @@ export async function POST(request: Request) {
               : {}),
         },
         body: JSON.stringify(
-          connection ? { keyword, country, enrich: false } : { url },
+          connection ? { keyword, country, minAds, enrich: false } : { url, minAds },
         ),
       });
       if (!response.ok) throw Error("RADAR_HTTP_" + response.status);

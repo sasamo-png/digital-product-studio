@@ -1,3 +1,4 @@
+import { collectAds, readGroups } from "../lib/radar-scroll.mjs";
 import { expect, test } from "@playwright/test";
 import { buildAdsLibraryUrl, serializeRadar } from "../lib/radar";
 
@@ -7,8 +8,8 @@ test("El mínimo solo filtra la muestra y no obliga a repetir la búsqueda", asy
   let searches = 0;
   await page.route("**/api/radar", async (route) => {
     searches++;
-    const { keyword, country } = route.request().postDataJSON();
-    expect([keyword, country]).toEqual(["quiz.app", "ALL"]);
+    const { keyword, country, minAds } = route.request().postDataJSON();
+    expect([keyword, country, minAds]).toEqual(["quiz.app", "ALL", 50]);
     await route.fulfill({
       json: serializeRadar({
         ok: true,
@@ -25,7 +26,7 @@ test("El mínimo solo filtra la muestra y no obliga a repetir la búsqueda", asy
   });
   await page.goto("/radar");
   await page.locator("#kw").fill("quiz.app");
-  await page.locator("#minAds").fill("50");
+  await expect(page.locator("#minAds")).toHaveValue("50");
   await page.getByRole("button", { name: "Analizar", exact: true }).click();
   await expect(
     page.getByText(/Ningún anunciante alcanza el mínimo de 50/),
@@ -77,4 +78,28 @@ test("El radar requiere autenticación y valida el país antes de consultar", as
   });
   expect(ads[0].landing).toBeNull();
   expect(ads[0].image).toBeNull();
+});
+
+test("Cuenta grupos activos una sola vez y separa páginas homónimas", () => {
+  const result=serializeRadar({ads:[
+   {advertiser:"Marca",advertiserId:"12345",libraryId:"11111",activeAds:35},
+   {advertiser:"Marca",advertiserId:"12345",libraryId:"11111",activeAds:35},
+   {advertiser:"Marca",advertiserId:"12345",libraryId:"22222",activeAds:15},
+   {advertiser:"Marca",advertiserId:"67890",libraryId:"33333",activeAds:10}
+  ]});
+  expect(result.adsExtracted).toBe(3);
+  expect(result.ads.filter(a=>a.advertiser==="Marca · 12345").reduce((n,a)=>n+a.activeAds,0)).toBe(50);
+  expect(result.ads[2].advertiser).toBe("Marca · 67890");
+});
+
+test("Fusiona una ficha visible con los anuncios que comparten creatividad",()=>{
+  const {cards,add}=collectAds();
+  add({libraryId:"10203",activeAds:1,advertiser:"Marca"});
+  const group=readGroups(JSON.stringify({
+    collated_results:[{ad_archive_id:"10204",page_name:"Marca",is_active:true},{ad_archive_id:"10203",page_name:"Marca",is_active:true}],collation_count:50
+  }))[0];
+  add(group);
+  add(group);
+  expect(cards.size).toBe(1);
+  expect(cards.get("10203").activeAds).toBe(50);
 });
